@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Pathology Analyzer - Agilisium Co-Lab</title>
+    <link rel="stylesheet" href="styles.css?v=2">
+    <link rel="stylesheet" href="home.css?v=2">
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .upload-area {
+            border: 2px dashed #d1d5db;
+            border-radius: 0.5rem;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.2s;
+            cursor: pointer;
+            background: white;
+        }
+        .upload-area:hover {
+            border-color: #3b82f6;
+            background-color: #f8fafc;
+        }
+        .upload-area.drag-over {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .confidence-gauge {
+            position: relative;
+            width: 8rem;
+            height: 8rem;
+            margin: 0 auto;
+        }
+        .confidence-circle {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+        .confidence-bg {
+            fill: none;
+            stroke: #e5e7eb;
+            stroke-width: 8;
+        }
+        .confidence-progress {
+            fill: none;
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dasharray 1s ease-out;
+        }
+        .confidence-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+        .trial-card {
+            transition: all 0.2s ease;
+        }
+        .trial-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .phase-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+        }
+        .status-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar site-nav nav--solid">
+        <div class="nav-container">
+            <div class="nav-logo">
+                <a href="index.html" class="logo-link">
+                    <img src="newlogo.webp" alt="Agilisium Co-Lab" class="logo-icon" data-light-logo="" data-dark-logo="">                                                                                              
+                    <div class="logo-text">
+                        <h1>Agilisium</h1>
+                        <p class="subtitle">Co-Lab</p>
+                    </div>
+                </a>
+            </div>
+            <div class="nav-links">
+                <a href="index.html" class="nav-link">Home</a>
+                <a href="analyzer.html" class="nav-link active" aria-current="page">Analyzer</a>
+                <a href="challenges.html" class="nav-link">Challenges</a>
+            </div>
+            <div class="nav-actions">
+                <button class="btn btn-outline">Log in</button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="analyzer-root" class="min-h-screen bg-gray-50">
+        <!-- React App will be rendered here -->
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Sign In Required</h2>
+                <button class="modal-close" id="modalClose" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Please sign in to access this feature.</p>
+                <div class="modal-actions">
+                    <a href="login.html" class="btn btn-primary">Sign In</a>
+                    <button class="btn btn-secondary" id="demoLoginBtn">Login as Demo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="auth-ui.js"></script>
+    <script src="chatbot-helper.js"></script>
+    
+    <!-- Inline React App Script -->
+    <script type="text/babel">
+        const { useState, useCallback } = React;
+
+        // Mock data service
+        const generateMockAnalysis = async (file) => {
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            return {
+                cancer_present: Math.random() > 0.3,
+                confidence: 0.7 + Math.random() * 0.3,
+                risk_score: Math.floor(Math.random() * 100),
+                chemo_responsive: Math.random() > 0.5 ? 'Likely' : 'Unlikely',
+                top_signals: [
+                    'High cellular density detected',
+                    'Irregular nuclear morphology observed',
+                    'Increased mitotic activity present',
+                    'Tumor boundary definition clear'
+                ],
+                matched_trials: [
+                    {
+                        id: 'NCT12345678',
+                        title: 'Phase II Study of Novel Immunotherapy in Breast Cancer',
+                        phase: 'Phase II',
+                        status: 'Recruiting',
+                        location: 'Multiple Locations',
+                        distance: '15 miles',
+                        description: 'Investigating the efficacy of a new immunotherapy drug in patients with hormone receptor-positive breast cancer.',
+                        eligibility: 'Age 18-75, confirmed breast cancer diagnosis, no prior immunotherapy'
+                    },
+                    {
+                        id: 'NCT87654321',
+                        title: 'Targeted Therapy for Advanced Solid Tumors',
+                        phase: 'Phase I',
+                        status: 'Active',
+                        location: 'University Medical Center',
+                        distance: '8 miles',
+                        description: 'First-in-human study of a novel targeted therapy for patients with advanced solid tumors.',
+                        eligibility: 'Age 18+, advanced solid tumor, adequate organ function'
+                    },
+                    {
+                        id: 'NCT11223344',
+                        title: 'Combination Therapy for Metastatic Cancer',
+                        phase: 'Phase III',
+                        status: 'Recruiting',
+                        location: 'Cancer Research Institute',
+                        distance: '25 miles',
+                        description: 'Randomized study comparing combination therapy vs standard care in metastatic cancer patients.',
+                        eligibility: 'Metastatic cancer, ECOG 0-1, measurable disease'
+                    }
+                ]
+            };
+        };
+
+        // Storage utilities
+        const saveCaseToStorage = (caseData) => {
+            const savedCases = JSON.parse(localStorage.getItem('savedCases') || '[]');
+            savedCases.push(caseData);
+            localStorage.setItem('savedCases', JSON.stringify(savedCases));
+        };
+
+        // UploadArea Component
+        const UploadArea = ({ onFileSelect, isLoading }) => {
+            const [isDragOver, setIsDragOver] = useState(false);
+
+            const handleDrag = useCallback((e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, []);
+
+            const handleDragIn = useCallback((e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragOver(true);
+            }, []);
+
+            const handleDragOut = useCallback((e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragOver(false);
+            }, []);
+
+            const handleDrop = useCallback((e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsDragOver(false);
+
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+                    if (imageFiles.length > 0) {
+                        onFileSelect(imageFiles);
+                    }
+                }
+            }, [onFileSelect]);
+
+            const handleFileInput = useCallback((e) => {
+                const files = e.target.files;
+                if (files && files.length > 0) {
+                    const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+                    if (imageFiles.length > 0) {
+                        onFileSelect(imageFiles);
+                    }
+                }
+            }, [onFileSelect]);
+
+            if (isLoading) {
+                return React.createElement('div', {
+                    className: "bg-white rounded-lg border-2 border-gray-200 shadow-sm p-12"
+                }, React.createElement('div', {
+                    className: "text-center"
+                }, [
+                    React.createElement('div', {
+                        key: 'spinner',
+                        className: "animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"
+                    }),
+                    React.createElement('h3', {
+                        key: 'title',
+                        className: "text-xl font-semibold text-gray-900 mb-2"
+                    }, "Analyzing Image"),
+                    React.createElement('p', {
+                        key: 'subtitle',
+                        className: "text-gray-600"
+                    }, "Processing your medical image for cancer detection..."),
+                    React.createElement('div', {
+                        key: 'progress',
+                        className: "w-full bg-gray-200 rounded-full h-2 mt-4"
+                    }, React.createElement('div', {
+                        className: "bg-blue-600 h-2 rounded-full animate-pulse",
+                        style: { width: '60%' }
+                    }))
+                ]));
+            }
+
+            return React.createElement('div', {
+                className: `upload-area ${isDragOver ? 'drag-over' : ''}`,
+                onDragEnter: handleDragIn,
+                onDragLeave: handleDragOut,
+                onDragOver: handleDrag,
+                onDrop: handleDrop,
+                onClick: () => document.getElementById('file-input').click()
+            }, [
+                React.createElement('div', {
+                    key: 'icon',
+                    className: "mb-4"
+                }, React.createElement('div', {
+                    className: "mx-auto h-16 w-16 text-gray-400",
+                    style: { fontSize: '4rem' }
+                }, '📁')),
+                React.createElement('h3', {
+                    key: 'title',
+                    className: "text-xl font-semibold text-gray-900 mb-2"
+                }, "Upload Medical Images"),
+                React.createElement('p', {
+                    key: 'subtitle',
+                    className: "text-gray-600 mb-4"
+                }, "Drag and drop your images here, or click to browse multiple files"),
+                React.createElement('input', {
+                    key: 'input',
+                    type: "file",
+                    accept: "image/*",
+                    multiple: true,
+                    onChange: handleFileInput,
+                    className: "hidden",
+                    id: "file-input"
+                }),
+                React.createElement('button', {
+                    key: 'button',
+                    className: "inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                }, [
+                React.createElement('span', { key: 'icon', className: "mr-2" }, '📤'),
+                "Browse Multiple Files"
+                ]),
+                React.createElement('p', {
+                    key: 'note',
+                    className: "text-sm text-gray-500 mt-4"
+                }, "PNG/JPEG/WSI • Please de-identify before upload • Select multiple images")
+            ]);
+        };
+
+        // ClinicalTrials Component
+        const ClinicalTrials = ({ trials }) => {
+            const getStatusColor = (status) => {
+                switch (status) {
+                    case 'Recruiting': return 'text-green-600 bg-green-50';
+                    case 'Active': return 'text-blue-600 bg-blue-50';
+                    case 'Completed': return 'text-gray-600 bg-gray-50';
+                    default: return 'text-gray-600 bg-gray-50';
+                }
+            };
+
+            const getPhaseColor = (phase) => {
+                switch (phase) {
+                    case 'Phase I': return 'text-purple-600 bg-purple-50';
+                    case 'Phase II': return 'text-blue-600 bg-blue-50';
+                    case 'Phase III': return 'text-green-600 bg-green-50';
+                    default: return 'text-gray-600 bg-gray-50';
+                }
+            };
+
+            return React.createElement('div', {
+                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+            }, [
+                React.createElement('div', {
+                    key: 'header',
+                    className: "flex items-center mb-6"
+                }, [
+                    React.createElement('span', { key: 'icon', className: "text-2xl mr-3" }, '🎯'),
+                    React.createElement('h3', {
+                        key: 'title',
+                        className: "text-lg font-semibold text-gray-900"
+                    }, "Matched Clinical Trials"),
+                    React.createElement('div', {
+                        key: 'badge',
+                        className: "ml-auto px-3 py-1 bg-blue-100 text-blue-600 rounded-full text-sm font-medium"
+                    }, `${trials.length} trials found`)
+                ]),
+
+                React.createElement('div', {
+                    key: 'trials',
+                    className: "space-y-4"
+                }, trials.map((trial, index) => 
+                    React.createElement('div', {
+                        key: trial.id,
+                        className: "trial-card border border-gray-200 rounded-lg p-4 hover:shadow-md"
+                    }, [
+                        React.createElement('div', {
+                            key: 'header',
+                            className: "flex items-start justify-between mb-3"
+                        }, [
+                            React.createElement('div', {
+                                key: 'title',
+                                className: "flex-1"
+                            }, [
+                                React.createElement('h4', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-1"
+                                }, trial.title),
+                                React.createElement('p', {
+                                    key: 'id',
+                                    className: "text-sm text-gray-500"
+                                }, `Trial ID: ${trial.id}`)
+                            ]),
+                            React.createElement('div', {
+                                key: 'badges',
+                                className: "flex space-x-2 ml-4"
+                            }, [
+                                React.createElement('span', {
+                                    key: 'phase',
+                                    className: `phase-badge ${getPhaseColor(trial.phase)}`
+                                }, trial.phase),
+                                React.createElement('span', {
+                                    key: 'status',
+                                    className: `status-badge ${getStatusColor(trial.status)}`
+                                }, trial.status)
+                            ])
+                        ]),
+
+                        React.createElement('div', {
+                            key: 'details',
+                            className: "space-y-2"
+                        }, [
+                            React.createElement('p', {
+                                key: 'description',
+                                className: "text-gray-700 text-sm"
+                            }, trial.description),
+                            React.createElement('div', {
+                                key: 'location',
+                                className: "flex items-center text-sm text-gray-600"
+                            }, [
+                                React.createElement('span', { key: 'icon', className: "mr-1" }, '📍'),
+                                React.createElement('span', { key: 'text' }, `${trial.location} • ${trial.distance}`)
+                            ]),
+                            React.createElement('div', {
+                                key: 'eligibility',
+                                className: "text-sm text-gray-600"
+                            }, [
+                                React.createElement('span', { key: 'label', className: "font-medium" }, "Eligibility: "),
+                                React.createElement('span', { key: 'text' }, trial.eligibility)
+                            ])
+                        ]),
+
+                        React.createElement('div', {
+                            key: 'actions',
+                            className: "mt-4 flex space-x-2"
+                        }, [
+                            React.createElement('button', {
+                                key: 'contact',
+                                className: "px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"
+                            }, "Contact Site"),
+                            React.createElement('button', {
+                                key: 'details',
+                                className: "px-4 py-2 border border-gray-300 text-gray-700 text-sm rounded-lg hover:bg-gray-50 transition-colors"
+                            }, "View Details")
+                        ])
+                    ])
+                ))
+            ]);
+        };
+
+        // AnalysisResults Component
+        const AnalysisResults = ({ result }) => {
+            const getRiskLevel = (score) => {
+                if (score < 30) return { level: 'LOW', color: 'text-green-600', bgColor: 'bg-green-50', barColor: 'bg-green-500' };
+                if (score < 70) return { level: 'MED', color: 'text-yellow-600', bgColor: 'bg-yellow-50', barColor: 'bg-yellow-500' };
+                return { level: 'HIGH', color: 'text-red-600', bgColor: 'bg-red-50', barColor: 'bg-red-500' };
+            };
+
+            const riskInfo = getRiskLevel(result.risk_score);
+            const confidencePercent = Math.round(result.confidence * 100);
+            const circumference = 2 * Math.PI * 50;
+            const strokeDasharray = `${(confidencePercent / 100) * circumference} ${circumference}`;
+
+            return React.createElement('div', {
+                className: "space-y-6"
+            }, [
+                // Confidence Gauge
+                React.createElement('div', {
+                    key: 'confidence',
+                    className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                }, React.createElement('div', {
+                    className: "text-center"
+                }, [
+                    React.createElement('div', {
+                        key: 'gauge',
+                        className: "confidence-gauge mb-4"
+                    }, [
+                        React.createElement('svg', {
+                            key: 'svg',
+                            className: "confidence-circle",
+                            viewBox: "0 0 120 120"
+                        }, [
+                            React.createElement('circle', {
+                                key: 'bg',
+                                cx: "60",
+                                cy: "60",
+                                r: "50",
+                                className: "confidence-bg"
+                            }),
+                            React.createElement('circle', {
+                                key: 'progress',
+                                cx: "60",
+                                cy: "60",
+                                r: "50",
+                                className: "confidence-progress",
+                                stroke: result.cancer_present ? "#dc2626" : "#16a34a",
+                                strokeDasharray: strokeDasharray
+                            })
+                        ]),
+                        React.createElement('div', {
+                            key: 'text',
+                            className: "confidence-text"
+                        }, [
+                            React.createElement('div', {
+                                key: 'percentage',
+                                className: `text-3xl font-bold ${result.cancer_present ? 'text-red-600' : 'text-green-600'}`
+                            }, confidencePercent + '%'),
+                            React.createElement('div', {
+                                key: 'label',
+                                className: "text-sm text-gray-600"
+                            }, "Confidence")
+                        ])
+                    ]),
+                    React.createElement('div', {
+                        key: 'status',
+                        className: "flex items-center justify-center mb-2"
+                    }, [
+                        React.createElement('span', {
+                            key: 'icon',
+                            className: "text-2xl mr-2"
+                        }, result.cancer_present ? '⚠️' : '✅'),
+                        React.createElement('h3', {
+                            key: 'title',
+                            className: "text-lg font-semibold text-gray-900"
+                        }, "Cancer Detection")
+                    ]),
+                    React.createElement('div', {
+                        key: 'result',
+                        className: `text-2xl font-bold mb-2 ${result.cancer_present ? 'text-red-600' : 'text-green-600'}`
+                    }, result.cancer_present ? 'POSITIVE' : 'NEGATIVE')
+                ])),
+
+                // Risk Score
+                React.createElement('div', {
+                    key: 'risk',
+                    className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                }, [
+                    React.createElement('div', {
+                        key: 'header',
+                        className: "flex items-center mb-4"
+                    }, [
+                        React.createElement('span', { key: 'icon', className: "text-2xl mr-3" }, '📊'),
+                        React.createElement('h3', {
+                            key: 'title',
+                            className: "text-lg font-semibold text-gray-900"
+                        }, "Risk Assessment")
+                    ]),
+                    React.createElement('div', {
+                        key: 'content',
+                        className: "space-y-4"
+                    }, [
+                        React.createElement('div', {
+                            key: 'score',
+                            className: "flex items-center justify-between"
+                        }, [
+                            React.createElement('div', {
+                                key: 'value',
+                                className: "text-3xl font-bold text-gray-900"
+                            }, [
+                                result.risk_score,
+                                React.createElement('span', {
+                                    key: 'max',
+                                    className: "text-lg text-gray-500"
+                                }, "/100")
+                            ]),
+                            React.createElement('div', {
+                                key: 'badge',
+                                className: `px-4 py-2 rounded-full text-sm font-bold ${riskInfo.color} ${riskInfo.bgColor}`
+                            }, riskInfo.level + " RISK")
+                        ]),
+                        React.createElement('div', {
+                            key: 'bar',
+                            className: "relative"
+                        }, [
+                            React.createElement('div', {
+                                key: 'bg',
+                                className: "w-full bg-gray-200 rounded-full h-4"
+                            }, React.createElement('div', {
+                                className: `h-4 rounded-full transition-all duration-1000 ease-out ${riskInfo.barColor}`,
+                                style: { width: `${result.risk_score}%` }
+                            })),
+                            React.createElement('div', {
+                                key: 'labels',
+                                className: "flex justify-between text-xs text-gray-500 mt-1"
+                            }, ['0', '25', '50', '75', '100'].map((label, i) => 
+                                React.createElement('span', { key: i }, label)
+                            ))
+                        ])
+                    ])
+                ]),
+
+                // Treatment Response
+                React.createElement('div', {
+                    key: 'treatment',
+                    className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                }, [
+                    React.createElement('div', {
+                        key: 'header',
+                        className: "flex items-center mb-4"
+                    }, [
+                        React.createElement('span', { key: 'icon', className: "text-2xl mr-3" }, '💊'),
+                        React.createElement('h3', {
+                            key: 'title',
+                            className: "text-lg font-semibold text-gray-900"
+                        }, "Treatment Response")
+                    ]),
+                    React.createElement('div', {
+                        key: 'content'
+                    }, [
+                        React.createElement('div', {
+                            key: 'status',
+                            className: `text-xl font-semibold mb-3 ${result.chemo_responsive === 'Likely' ? 'text-green-600' : 'text-red-600'}`
+                        }, "Chemotherapy: " + result.chemo_responsive),
+                        React.createElement('p', {
+                            key: 'description',
+                            className: "text-gray-600 text-sm"
+                        }, result.chemo_responsive === 'Likely' 
+                            ? 'Tumor characteristics suggest favorable response to chemotherapy treatment based on morphological and molecular patterns.'
+                            : 'Tumor characteristics suggest limited response to standard chemotherapy protocols. Consider alternative treatment approaches.'
+                        )
+                    ])
+                ]),
+
+                // Key Findings
+                React.createElement('div', {
+                    key: 'findings',
+                    className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                }, [
+                    React.createElement('div', {
+                        key: 'header',
+                        className: "flex items-center mb-4"
+                    }, [
+                        React.createElement('span', { key: 'icon', className: "text-2xl mr-3" }, '🔍'),
+                        React.createElement('h3', {
+                            key: 'title',
+                            className: "text-lg font-semibold text-gray-900"
+                        }, "Key Findings")
+                    ]),
+                    React.createElement('div', {
+                        key: 'list',
+                        className: "space-y-2"
+                    }, result.top_signals.map((signal, index) => 
+                        React.createElement('div', {
+                            key: index,
+                            className: "flex items-center p-3 bg-gray-50 rounded-lg border border-gray-100"
+                        }, [
+                            React.createElement('div', {
+                                key: 'number',
+                                className: "w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-sm font-medium mr-3"
+                            }, index + 1),
+                            React.createElement('span', {
+                                key: 'text',
+                                className: "text-gray-800 text-sm"
+                            }, signal)
+                        ])
+                    ))
+                ])
+            ]);
+        };
+
+        // ProgressSteps Component
+        const ProgressSteps = ({ currentStep }) => {
+            const steps = [
+                { number: 1, title: "Upload", description: "Select your medical image" },
+                { number: 2, title: "Analyze", description: "AI processes the image" },
+                { number: 3, title: "Results", description: "View analysis results" }
+            ];
+
+            return React.createElement('div', {
+                className: "max-w-3xl mx-auto mb-8"
+            }, React.createElement('div', {
+                className: "flex items-center justify-between"
+            }, steps.map((step, index) => 
+                React.createElement('div', {
+                    key: step.number,
+                    className: "flex items-center"
+                }, [
+                    React.createElement('div', {
+                        key: 'step',
+                        className: `flex items-center justify-center w-10 h-10 rounded-full border-2 ${
+                            currentStep >= step.number 
+                                ? 'bg-blue-600 border-blue-600 text-white' 
+                                : 'border-gray-300 text-gray-500'
+                        }`
+                    }, step.number),
+                    index < steps.length - 1 && React.createElement('div', {
+                        key: 'line',
+                        className: `flex-1 h-0.5 mx-4 ${
+                            currentStep > step.number ? 'bg-blue-600' : 'bg-gray-300'
+                        }`
+                    })
+                ])
+            )));
+        };
+
+        // Main App Component
+        const App = () => {
+            const [currentStep, setCurrentStep] = useState(1);
+            const [selectedFiles, setSelectedFiles] = useState([]);
+            const [imageUrls, setImageUrls] = useState([]);
+            const [currentImageIndex, setCurrentImageIndex] = useState(0);
+            const [isAnalyzing, setIsAnalyzing] = useState(false);
+            const [analysisResult, setAnalysisResult] = useState(null);
+            const [showSuccessToast, setShowSuccessToast] = useState(false);
+
+            const handleFileSelect = async (files) => {
+                const fileArray = Array.from(files);
+                setSelectedFiles(fileArray);
+                const urls = fileArray.map(file => URL.createObjectURL(file));
+                setImageUrls(urls);
+                setCurrentImageIndex(0);
+                setCurrentStep(2);
+                setIsAnalyzing(true);
+
+                try {
+                    // Analyze the first image for now, but we can extend this to analyze all
+                    const result = await generateMockAnalysis(fileArray[0]);
+                    setAnalysisResult(result);
+                    setCurrentStep(3);
+                } catch (error) {
+                    console.error('Analysis failed:', error);
+                } finally {
+                    setIsAnalyzing(false);
+                }
+            };
+
+            const handleSaveCase = () => {
+                if (selectedFiles.length > 0 && analysisResult) {
+                    const savedCase = {
+                        id: Date.now().toString(),
+                        fileNames: selectedFiles.map(f => f.name),
+                        uploadDate: new Date().toISOString(),
+                        result: analysisResult,
+                        imageUrls: imageUrls
+                    };
+                    
+                    saveCaseToStorage(savedCase);
+                    setShowSuccessToast(true);
+                    setTimeout(() => setShowSuccessToast(false), 3000);
+                }
+            };
+
+            const handleReset = () => {
+                setCurrentStep(1);
+                setSelectedFiles([]);
+                setImageUrls([]);
+                setCurrentImageIndex(0);
+                setIsAnalyzing(false);
+                setAnalysisResult(null);
+            };
+
+            return React.createElement('div', {
+                className: "min-h-screen bg-gray-50"
+            }, [
+                // Success Toast
+                showSuccessToast && React.createElement('div', {
+                    key: 'toast',
+                    className: "fixed top-4 right-4 z-50 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg slide-in-right"
+                }, React.createElement('div', {
+                    className: "flex items-center"
+                }, [
+                    React.createElement('span', { key: 'icon', className: "text-xl mr-2" }, '💾'),
+                    React.createElement('span', { key: 'text' }, "Action completed successfully!")
+                ])),
+
+                // Main Header
+                React.createElement('header', {
+                    key: 'header',
+                    className: "bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                }, React.createElement('div', {
+                    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16"
+                }, React.createElement('div', {
+                    className: "text-center mt-8"
+                }, [
+                    React.createElement('div', {
+                        key: 'logo',
+                        className: "flex items-center justify-center mb-8"
+                    }, [
+                        React.createElement('div', {
+                            key: 'icon',
+                            className: "p-4 bg-white bg-opacity-20 rounded-full mr-6"
+                        }, React.createElement('span', { className: "text-5xl" }, '🔬')),
+                        React.createElement('div', {
+                            key: 'text',
+                            className: "text-left"
+                        }, [
+                            React.createElement('h1', {
+                                key: 'title',
+                                className: "text-5xl font-bold text-white mb-4"
+                            }, "AI-Powered Pathology Analyzer"),
+                            React.createElement('p', {
+                                key: 'subtitle',
+                                className: "text-xl text-blue-100 max-w-4xl"
+                            }, "Advanced AI-powered analysis for cancer detection, treatment responsiveness assessment, and clinical trial matching for research and educational purposes")
+                        ])
+                    ])
+                ]))),
+
+                // Main Content
+                React.createElement('main', {
+                    key: 'main',
+                    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+                }, [
+                    // Progress Steps
+                    React.createElement(ProgressSteps, {
+                        key: 'progress',
+                        currentStep: currentStep
+                    }),
+
+                    // Upload Stage
+                    currentStep === 1 && React.createElement('div', {
+                        key: 'upload',
+                        className: "max-w-3xl mx-auto"
+                    }, [
+                        React.createElement(UploadArea, {
+                            key: 'uploadArea',
+                            onFileSelect: handleFileSelect,
+                            isLoading: isAnalyzing
+                        }),
+                        
+                        // Feature Preview Cards
+                        React.createElement('div', {
+                            key: 'features',
+                            className: "grid grid-cols-1 md:grid-cols-3 gap-6 mt-12"
+                        }, [
+                            React.createElement('div', {
+                                key: 'analysis',
+                                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6 text-center"
+                            }, [
+                                React.createElement('div', {
+                                    key: 'icon',
+                                    className: "w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mx-auto mb-4"
+                                }, React.createElement('span', { className: "text-2xl" }, '🔬')),
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-2"
+                                }, "AI Analysis"),
+                                React.createElement('p', {
+                                    key: 'desc',
+                                    className: "text-gray-600 text-sm"
+                                }, "Advanced machine learning algorithms analyze medical images for cancer detection with high accuracy.")
+                            ]),
+                            
+                            React.createElement('div', {
+                                key: 'trials',
+                                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6 text-center"
+                            }, [
+                                React.createElement('div', {
+                                    key: 'icon',
+                                    className: "w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-4"
+                                }, React.createElement('span', { className: "text-2xl" }, '🎯')),
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-2"
+                                }, "Clinical Trials"),
+                                React.createElement('p', {
+                                    key: 'desc',
+                                    className: "text-gray-600 text-sm"
+                                }, "Automatically match patients with relevant clinical trials based on analysis results and biomarkers.")
+                            ]),
+                            
+                            React.createElement('div', {
+                                key: 'tools',
+                                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6 text-center"
+                            }, [
+                                React.createElement('div', {
+                                    key: 'icon',
+                                    className: "w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-4"
+                                }, React.createElement('span', { className: "text-2xl" }, '💾')),
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-2"
+                                }, "Research Tools"),
+                                React.createElement('p', {
+                                    key: 'desc',
+                                    className: "text-gray-600 text-sm"
+                                }, "Save cases, create challenges, and export data for research and educational purposes.")
+                            ])
+                        ])
+                    ]),
+
+                    // Analysis Stage
+                    currentStep >= 2 && selectedFiles.length > 0 && React.createElement('div', {
+                        key: 'analysis',
+                        className: "grid grid-cols-1 xl:grid-cols-3 gap-8"
+                    }, [
+                        // Left Column - Image Viewer
+                        React.createElement('div', {
+                            key: 'imageViewer',
+                            className: "xl:col-span-2"
+                        }, React.createElement('div', {
+                            className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                        }, [
+                            React.createElement('div', {
+                                key: 'header',
+                                className: "flex items-center justify-between mb-4"
+                            }, [
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900"
+                                }, "Analyzed Images"),
+                                selectedFiles.length > 1 && React.createElement('div', {
+                                    key: 'navigation',
+                                    className: "flex items-center space-x-2"
+                                }, [
+                                    React.createElement('button', {
+                                        key: 'prev',
+                                        onClick: () => setCurrentImageIndex(Math.max(0, currentImageIndex - 1)),
+                                        disabled: currentImageIndex === 0,
+                                        className: "px-3 py-1 text-sm bg-gray-100 text-gray-600 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    }, "← Previous"),
+                                    React.createElement('span', {
+                                        key: 'counter',
+                                        className: "text-sm text-gray-500"
+                                    }, `${currentImageIndex + 1} of ${selectedFiles.length}`),
+                                    React.createElement('button', {
+                                        key: 'next',
+                                        onClick: () => setCurrentImageIndex(Math.min(selectedFiles.length - 1, currentImageIndex + 1)),
+                                        disabled: currentImageIndex === selectedFiles.length - 1,
+                                        className: "px-3 py-1 text-sm bg-gray-100 text-gray-600 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    }, "Next →")
+                                ])
+                            ]),
+                            React.createElement('div', {
+                                key: 'image',
+                                className: "relative"
+                            }, React.createElement('img', {
+                                src: imageUrls[currentImageIndex],
+                                alt: "Analyzed pathology image",
+                                className: "w-full h-auto rounded-lg border border-gray-200"
+                            })),
+                            React.createElement('div', {
+                                key: 'info',
+                                className: "mt-4 text-sm text-gray-600"
+                            }, [
+                                React.createElement('div', {
+                                    key: 'filename'
+                                }, "Filename: " + selectedFiles[currentImageIndex].name),
+                                React.createElement('div', {
+                                    key: 'size'
+                                }, "Size: " + (selectedFiles[currentImageIndex].size / 1024 / 1024).toFixed(2) + " MB"),
+                                selectedFiles.length > 1 && React.createElement('div', {
+                                    key: 'count'
+                                }, "Total Images: " + selectedFiles.length)
+                            ])
+                        ])),
+
+                        // Right Column - Results & Actions
+                        React.createElement('div', {
+                            key: 'results',
+                            className: "space-y-6"
+                        }, [
+                            // Action Buttons
+                            React.createElement('div', {
+                                key: 'actions',
+                                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                            }, [
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-4"
+                                }, "Actions"),
+                                React.createElement('div', {
+                                    key: 'buttons',
+                                    className: "space-y-3"
+                                }, [
+                                    analysisResult && React.createElement('button', {
+                                        key: 'save',
+                                        onClick: handleSaveCase,
+                                        className: "w-full flex items-center justify-center px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                                    }, [
+                                        React.createElement('span', { key: 'icon', className: "text-xl mr-2" }, '💾'),
+                                        "Save Case"
+                                    ]),
+                                    React.createElement('button', {
+                                        key: 'reset',
+                                        onClick: handleReset,
+                                        className: "w-full text-sm text-blue-600 hover:text-blue-700 transition-colors py-2"
+                                    }, "Analyze New Images")
+                                ])
+                            ]),
+
+                            // Loading State
+                            isAnalyzing && React.createElement('div', {
+                                key: 'loading',
+                                className: "bg-white rounded-lg border border-gray-200 shadow-sm p-6"
+                            }, React.createElement('div', {
+                                className: "text-center"
+                            }, [
+                                React.createElement('div', {
+                                    key: 'spinner',
+                                    className: "animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"
+                                }),
+                                React.createElement('h3', {
+                                    key: 'title',
+                                    className: "text-lg font-semibold text-gray-900 mb-2"
+                                }, "Analyzing Image"),
+                                React.createElement('p', {
+                                    key: 'subtitle',
+                                    className: "text-gray-600 text-sm mb-4"
+                                }, "Processing your medical image..."),
+                                React.createElement('div', {
+                                    key: 'progress',
+                                    className: "w-full bg-gray-200 rounded-full h-2"
+                                }, React.createElement('div', {
+                                    className: "bg-blue-600 h-2 rounded-full animate-pulse",
+                                    style: { width: '75%' }
+                                }))
+                            ])),
+
+                            // Analysis Results
+                            analysisResult && React.createElement(AnalysisResults, {
+                                key: 'results',
+                                result: analysisResult
+                            })
+                        ])
+                    ])
+                ]),
+
+                // Clinical Trials Section (Full Width)
+                currentStep === 3 && analysisResult && selectedFiles.length > 0 && React.createElement('div', {
+                    key: 'trialsSection',
+                    className: "mt-12"
+                }, React.createElement('div', {
+                    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+                }, [
+                    React.createElement('div', {
+                        key: 'header',
+                        className: "text-center mb-8"
+                    }, [
+                        React.createElement('h2', {
+                            key: 'title',
+                            className: "text-3xl font-bold text-gray-900 mb-4"
+                        }, "Matched Clinical Trials"),
+                        React.createElement('p', {
+                            key: 'subtitle',
+                            className: "text-lg text-gray-600 max-w-3xl mx-auto"
+                        }, "Based on your analysis results, we've found relevant clinical trials that may be suitable for your case.")
+                    ]),
+                    React.createElement(ClinicalTrials, {
+                        key: 'trials',
+                        trials: analysisResult.matched_trials
+                    })
+                ])),
+
+                // Footer
+                React.createElement('footer', {
+                    key: 'footer',
+                    className: "bg-gray-800 text-white mt-16"
+                }, React.createElement('div', {
+                    className: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+                }, React.createElement('div', {
+                    className: "flex items-center justify-center"
+                }, [
+                    React.createElement('span', { key: 'icon', className: "text-xl mr-2" }, '⚠️'),
+                    React.createElement('span', {
+                        key: 'text',
+                        className: "text-sm"
+                    }, "Research/Education only — This is not a medical device and should not be used for clinical diagnosis")
+                ])))
+            ]);
+        };
+
+        // Render the app
+        ReactDOM.render(React.createElement(App), document.getElementById('analyzer-root'));
+    </script>
+</body>
+</html>
